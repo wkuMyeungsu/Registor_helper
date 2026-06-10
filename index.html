@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register Helper — 레지스터 약어 검색</title>
+  <meta name="description" content="임베디드 시스템 레지스터 약어 200+개를 빠르게 검색하세요. ARM Cortex-A/M, Raspberry Pi, STM32, Linux Kernel 기준.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔍</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ───── 헤더 + 검색 ───── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-chip">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <rect x="5" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>
+            <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M8 5V2M12 5V2M16 5V2M8 22v-3M12 22v-3M16 22v-3M5 8H2M5 12H2M5 16H2M22 8h-3M22 12h-3M22 16h-3"/>
+            </g>
+          </svg>
+        </span>
+        <div>
+          <h1>Register Helper</h1>
+          <p class="brand-sub">임베디드 레지스터 약어 사전 · ARM / STM32 / Raspberry Pi / Linux Kernel</p>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <input id="search" type="search" placeholder="약어, 풀네임, 설명으로 검색… (예: TTBR, stack, 인터럽트)"
+               autocomplete="off" autofocus spellcheck="false">
+        <kbd class="search-kbd">/</kbd>
+      </div>
+
+      <div class="result-meta">
+        <span id="result-count"></span>
+      </div>
+    </div>
+
+    <!-- 카테고리 필터 칩 -->
+    <nav class="chips" id="chips" aria-label="카테고리 필터"></nav>
+  </header>
+
+  <main class="main">
+
+    <!-- ───── CPU 동작 애니메이션 ───── -->
+    <section class="anim-section" id="anim-section">
+      <div class="anim-header">
+        <h2>⚡ 레지스터는 이렇게 일합니다 <span class="anim-sub">— 명령어 인출·해독·실행 사이클</span></h2>
+        <div class="anim-controls">
+          <button id="anim-toggle" class="btn" title="재생/일시정지">⏸ 일시정지</button>
+          <button id="anim-collapse" class="btn btn-ghost" title="접기/펼치기">▲ 접기</button>
+        </div>
+      </div>
+
+      <div class="anim-body" id="anim-body">
+        <div class="anim-diagram">
+          <svg viewBox="0 0 860 360" id="cpu-svg" role="img" aria-label="CPU 명령어 사이클 다이어그램">
+            <!-- 연결선 (path는 JS 단계에 따라 활성화) -->
+            <g class="wires">
+              <path id="w-pc-mar"  d="M205 90 H 305"/>
+              <path id="w-mar-mem" d="M455 90 H 620"/>
+              <path id="w-mem-mdr" d="M620 170 H 455"/>
+              <path id="w-mdr-ir"  d="M305 170 H 205"/>
+              <path id="w-ir-cu"   d="M130 195 V 250"/>
+              <path id="w-cu-alu"  d="M205 280 H 305"/>
+              <path id="w-alu-acc" d="M455 280 H 540"/>
+              <path id="w-pc-inc"  d="M130 65 V 35 H 380 V 65"/>
+            </g>
+
+            <!-- CPU 외곽 -->
+            <rect class="cpu-outline" x="30" y="20" width="560" height="320" rx="14"/>
+            <text class="zone-label" x="48" y="333">CPU</text>
+
+            <!-- 메모리 -->
+            <g id="b-mem" class="box mem-box">
+              <rect x="620" y="40" width="210" height="280" rx="10"/>
+              <text class="box-title" x="725" y="68">MEMORY</text>
+              <g class="mem-cells" font-family="var(--mono)">
+                <text x="640" y="100">0x8000</text><text x="730" y="100">LDR R0,[R1]</text>
+                <text x="640" y="130">0x8004</text><text x="730" y="130">ADD R0,#1</text>
+                <text x="640" y="160">0x8008</text><text x="730" y="160">STR R0,[R1]</text>
+                <text x="640" y="190">0x800C</text><text x="730" y="190">B  loop</text>
+              </g>
+              <rect id="mem-hl" class="mem-hl" x="630" y="84" width="190" height="24" rx="4"/>
+            </g>
+
+            <!-- 레지스터 박스들 -->
+            <g id="b-pc" class="box reg-box clickable" data-q="PC">
+              <rect x="55" y="65" width="150" height="50" rx="8"/>
+              <text class="box-name" x="80" y="86">PC</text>
+              <text class="box-val" id="pc-val" x="80" y="106">0x8000</text>
+            </g>
+
+            <g id="b-mar" class="box reg-box clickable" data-q="MAR">
+              <rect x="305" y="65" width="150" height="50" rx="8"/>
+              <text class="box-name" x="330" y="86">MAR</text>
+              <text class="box-val" id="mar-val" x="330" y="106">--------</text>
+            </g>
+
+            <g id="b-mdr" class="box reg-box clickable" data-q="MDR">
+              <rect x="305" y="145" width="150" height="50" rx="8"/>
+              <text class="box-name" x="330" y="166">MDR</text>
+              <text class="box-val" id="mdr-val" x="330" y="186">--------</text>
+            </g>
+
+            <g id="b-ir" class="box reg-box clickable" data-q="IR">
+              <rect x="55" y="145" width="150" height="50" rx="8"/>
+              <text class="box-name" x="80" y="166">IR</text>
+              <text class="box-val" id="ir-val" x="80" y="186">--------</text>
+            </g>
+
+            <g id="b-cu" class="box unit-box">
+              <rect x="55" y="250" width="150" height="60" rx="8"/>
+              <text class="box-name" x="130" y="276" text-anchor="middle">Control Unit</text>
+              <text class="box-val" x="130" y="296" text-anchor="middle">decode</text>
+            </g>
+
+            <g id="b-alu" class="box unit-box">
+              <rect x="305" y="250" width="150" height="60" rx="8"/>
+              <text class="box-name" x="380" y="276" text-anchor="middle">ALU</text>
+              <text class="box-val" x="380" y="296" text-anchor="middle">execute</text>
+            </g>
+
+            <g id="b-acc" class="box reg-box clickable" data-q="ACC">
+              <rect x="490" y="255" width="85" height="50" rx="8"/>
+              <text class="box-name" x="532" y="276" text-anchor="middle">ACC</text>
+              <text class="box-val" id="acc-val" x="532" y="296" text-anchor="middle">----</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="anim-side">
+          <ol class="anim-steps" id="anim-steps">
+            <li data-step="0"><b>FETCH ①</b> PC의 주소를 MAR로 복사</li>
+            <li data-step="1"><b>FETCH ②</b> MAR 주소로 메모리에서 명령어 읽기</li>
+            <li data-step="2"><b>FETCH ③</b> 읽은 명령어를 MDR → IR에 적재</li>
+            <li data-step="3"><b>DECODE</b> Control Unit이 IR의 명령어 해독</li>
+            <li data-step="4"><b>EXECUTE</b> ALU 연산 → 결과를 ACC에 저장</li>
+            <li data-step="5"><b>NEXT</b> PC += 4, 다음 명령어로 이동</li>
+          </ol>
+          <p class="anim-hint">💡 다이어그램의 <b>레지스터 박스를 클릭</b>하면 바로 검색됩니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───── 검색 결과 ───── -->
+    <section class="results-section">
+      <div id="results" class="results"></div>
+      <div id="empty" class="empty" hidden>
+        <div class="empty-icon">🤔</div>
+        <p>검색 결과가 없습니다.</p>
+        <p class="empty-sub">약어(예: <code>BSRR</code>), 영문 풀네임(예: <code>stack</code>), 한글 설명(예: <code>인터럽트</code>)으로 검색해보세요.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>총 <span id="total-count"></span>개 약어 수록 · 작성 기준: ARM Cortex-A/M, Raspberry Pi, STM32, Linux Kernel</p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
